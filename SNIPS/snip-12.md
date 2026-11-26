@@ -467,7 +467,7 @@ Revision `2` fixes these by specification rather than by patching libraries, bec
 | --- | --- | --- |
 | `revision` value | integer `1` (typed `shortstring`) | JSON string `"2"`, encoded as the shortstring `0x32` |
 | Unknown revision | unspecified | MUST be rejected |
-| Domain fields | `name`, `version`, `chainId`, `revision` | same, plus optional `verifyingContract` |
+| Domain fields | `name`, `version`, `chainId`, `revision` | same, plus `verifyingContract`: optional in the document, mandatory for a contract that verifies the signature |
 | `chainId` | unspecified | MUST equal the chain the wallet is connected to |
 | Presets (`u256`, `TokenAmount`, `NftId`) | structs hashed with a type-hash prefix | `u256` is a basic type encoded as two felts; `TokenAmount` and `NftId` are ordinary user-defined structs (recommended shapes below) |
 | Enums | referenced as `"type": "enum", "contains": "E"` | referenced by name like structs: `"type": "E"` |
@@ -532,7 +532,7 @@ signed_data = hash_array('StarkNet Message', Enc[domain], account, Enc[message])
 ```
 
 - The first four fields are mandatory and MUST appear in this order with these names and types. The order of keys inside a field descriptor (`name`, `type`) is not significant.
-- `verifyingContract` is optional. When present it MUST appear after `revision`. Exactly two definitions of `StarknetDomain` are therefore valid; their type hashes are:
+- `verifyingContract` is optional in the document. When present it MUST appear after `revision`. Exactly two definitions of `StarknetDomain` are therefore valid; their type hashes are:
 
 | Fields | `type_hash(StarknetDomain)` |
 | --- | --- |
@@ -541,9 +541,21 @@ signed_data = hash_array('StarkNet Message', Enc[domain], account, Enc[message])
 
 - The `domain` object MUST contain exactly the fields declared in the `StarknetDomain` type: no missing fields, no undeclared fields.
 - `chainId` is the chain identifier as a shortstring, for example `"SN_MAIN"`. A wallet MUST reject a request whose `chainId` is not the chain it is connected to.
-- `verifyingContract` SHOULD be set to the contract that will verify the signature whenever there is one. It prevents two contracts that share a `name` and `version` from accepting each other's signatures. It is optional rather than mandatory because one signature may legitimately authorise a workflow that spans several contracts, for example releasing liquidity from multiple pools; in that case the domain `name` and `version` carry the binding and the message itself should identify the contracts involved.
+- `verifyingContract` names the contract that verifies the signature. It prevents two contracts that share a `name` and `version`, which are free-form and have no registry behind them, from accepting each other's signatures. A document that will be verified by a contract MUST carry it, because the contract will only accept a hash computed with it (see Contract requirements). A document that no contract verifies (sign-in, off-chain attestations) omits it; a placeholder such as `0` MUST NOT be used.
 
 The domain is hashed as a struct: `Enc[domain] = hash_array(type_hash(StarknetDomain), Enc[name], Enc[version], Enc[chainId], Enc[revision], ...)`.
+
+### Contract requirements
+
+Replay between contracts is an on-chain problem, so it is enforced on-chain rather than left to the document or to the wallet.
+
+- A contract that computes a revision `2` message hash in order to verify a signature MUST use the `StarknetDomain` definition that includes `verifyingContract`, with its value equal to the contract's own address (`get_contract_address()`), and MUST take `chainId` from the execution context rather than from its caller. A contract that does not is not conformant with this revision.
+- The effect is automatic: a signature produced over the four-field domain, because the dapp omitted the field or the wallet dropped it, does not match the hash the contract computes and is rejected. On-chain safety therefore does not depend on wallet behaviour. Such a signature remains usable off-chain.
+- Off-chain verifiers use whichever of the two domain definitions the document carries.
+- A workflow that spans several contracts is verified by one contract, which is the one named in `verifyingContract` and which orchestrates the calls to the others. Having each contract verify the same signature independently is not supported: it costs one verification and one copy of the message per contract and is not atomic.
+- An account contract that verifies a message addressed to itself (for example an outside execution) names itself in `verifyingContract`. This repeats the `account` already bound in the message hash and is harmless.
+
+The test vectors `domain-without-verifying-contract` and `domain-verifying-contract` hash the same message under the two domain definitions and show that the message hashes differ.
 
 ### Names and escaping
 
@@ -685,7 +697,7 @@ Implementations MAY additionally impose limits on document size, array length an
 - The wallet MUST display every field of the `message`, including every merkle leaf.
 - The wallet MUST NOT display anything that is not part of the hashed data.
 - `selector`, `ContractAddress`, `ClassHash`, `timestamp`, `TokenAmount` and `NftId` values SHOULD be rendered in a user-meaningful form (entrypoint name, resolved name or checksummed address, date and time, token symbol and decimals).
-- The wallet MUST show the domain `name`, `chainId` and, when present, `verifyingContract`.
+- The wallet MUST show the domain `name` and `chainId`, and MUST show whether `verifyingContract` is present and, if so, its value. The wallet MUST sign exactly the domain it was given: it MUST NOT add, drop or alter `verifyingContract`.
 - Two documents that display differently MUST hash differently. A derived form that is not unique, such as a token symbol or a resolved name, MUST be shown alongside the underlying value, or not used at all.
 
 ### Recommended structs for display
@@ -715,7 +727,7 @@ Implementations MAY additionally impose limits on document size, array length an
 
 ### Decisions recorded during review
 
-The following questions were open in the first draft and were settled in review (SNIP-12 authors, starknet.js, starknet.py and OpenZeppelin maintainers). They are recorded here with the reasoning so the choices are not reopened by accident.
+The following questions were open in the first draft and were settled in review (SNIP-12 authors, starknet.js, starknet.py and OpenZeppelin maintainers). They are recorded here with the reasoning so the choices are not reopened by accident. No design question is open at this point.
 
 1. **`u256` is flattened** to two felts, with no type-hash prefix. This matches Cairo's derived `Hash` and OpenZeppelin's implementation. A rule that requires fighting the host language's default gets worked around instead of followed; the loss of the "one felt per value" invariant is handled explicitly in the struct and array rules.
 2. **Enum type strings carry no colon**: `"E"("V"("u128"))`. Everywhere else in a type string a colon separates a field name from a quoted type; what follows a variant name is a parenthesised parameter list, not a type, so the colon form looks like `name:type` without being one. Migration cost is nil, since revision `2` also drops the `"type": "enum"` pseudo-type.
@@ -724,9 +736,7 @@ The following questions were open in the first draft and were settled in review 
 5. **`hash_array` is Poseidon.** Starknet moved compiled-class hashes to Blake2s in v0.14.1 (SNIP-34) and OS program and config hashes in v0.14.3, because Blake is about 3x cheaper to prove with Stwo (8x on the CASM-hash component once batching is counted) and avoids Poseidon's post-quantum questions. For the contracts that verify SNIP-12 signatures the picture is the reverse: under the current fee schedule one Blake2s compression (64 bytes, two large felts under the SNIP-34 encoding) costs 3,334 gas against 491 gas plus three steps for one Poseidon permutation that also absorbs two felts, roughly 4x per large felt; and Cairo exposes only the Blake2s compression step (`blake2s_compress`, `blake2s_finalize` over `u32` words), so splitting every felt into words, padding and chaining fall on the contract without hints. A Cairo 2.18 measurement with a SNIP-34-compatible Blake felt hash, checked against starknet.js's `blake2sHashMany`, put a 32-felt hash at 10x to 30x the Poseidon cost, or about 2x when only the compression step is counted. SNIP-12 inputs are almost all large felts, and every wallet, SDK, account contract and merkle library speaks Poseidon today.
 6. **`salt` is removed from the domain.** `version` is already a free shortstring the dapp controls, and bumping it both invalidates outstanding signatures and separates domains; `salt` added no capability while doubling the number of valid `StarknetDomain` shapes.
 
-### Open question for review
-
-1. **Whether `verifyingContract` should be mandatory rather than optional.** Positions so far. For mandatory: `name` and `version` are free-form with no registry behind them, so two unrelated contracts that pick the same pair share a domain hash (a live example is a `CallSet` domain with `name: 'CallSet'`, `version: 1` and no contract binding, used by several deployable pool instances on one chain); and the multi-contract workflow either has one orchestrating verifier that can be named, or needs N verifications with N copies of the message and no atomicity. For optional: some signatures are never verified by any contract (sign-in, attestations), and a mandatory field there means a dummy `0` that looks like a binding but is not, which a wallet cannot tell apart from a real one. Proposed middle path: keep it optional, require wallets to display whether it is present, and have wallets warn when a request omits it.
+7. **`verifyingContract` is optional in the document and mandatory for contracts.** Making it mandatory in every document would force a placeholder `0` on signatures that no contract verifies, which looks like a binding without being one and which a wallet cannot tell from a real one. Leaving it to wallets is not enforceable: nothing obliges a wallet to keep the domain it was given and nobody can check what a wallet displayed. Putting the obligation on the verifying contract (see Contract requirements) gives the protection where the replay risk is, with no dummy value anywhere, and makes a missing field fail closed on-chain. The motivating case is a domain such as `name: 'CallSet'`, `version: 1` with no contract binding, shared by several deployable instances on one chain.
 
 ## Implementation
 
@@ -748,7 +758,7 @@ Revision `2` (draft): the reference encoder and the test vectors live in [`asset
 
 Off-chain signatures authorise actions without a transaction, so the hash the user signs must bind exactly what the user saw and nothing else. Implementers should consider the following.
 
-- **Replay across domains.** The domain separator binds a signature to a dapp `name`, `version` and `chainId`. Two contracts that share a `name` and `version` accept each other's signatures unless `verifyingContract` (revision `2`) is set. Wallets MUST refuse a `chainId` that is not the connected chain; otherwise a signature requested on one network can be replayed on another.
+- **Replay across domains.** The domain separator binds a signature to a dapp `name`, `version` and `chainId`. Two contracts that share a `name` and `version` accept each other's signatures unless `verifyingContract` is bound; revision `2` requires every verifying contract to bind its own address. Wallets MUST refuse a `chainId` that is not the connected chain; otherwise a signature requested on one network can be replayed on another.
 - **Replay across accounts and against transactions.** The `account` address in the outer hash prevents reuse of a signature by another account controlled by the same key. The `'StarkNet Message'` prefix separates off-chain messages from transaction hashes.
 - **Display and hash divergence.** Anything the wallet shows must be part of the hash and vice versa. Accepting undeclared message fields, passing `selector` values through unhashed, or letting a user-defined type shadow a built-in type name lets two different documents hash identically or hides the real meaning of a field. Revision `2` makes these rejections normative.
 - **Unknown revisions.** An implementation that hashes an unknown revision with the rules it knows produces a signature the user did not intend. Unknown revisions MUST be rejected.

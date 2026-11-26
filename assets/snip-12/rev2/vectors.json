@@ -1456,8 +1456,63 @@
       }
     },
     {
+      "name": "domain-without-verifying-contract",
+      "description": "Pair with domain-verifying-contract: the same message under the four-field domain. A contract never accepts this hash; it is for off-chain verification only.",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "Ping": [
+            {
+              "name": "n",
+              "type": "u8"
+            }
+          ]
+        },
+        "primaryType": "Ping",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "n": 1
+        }
+      },
+      "expected": {
+        "encode_type": {
+          "StarknetDomain": "\"StarknetDomain\"(\"name\":\"shortstring\",\"version\":\"shortstring\",\"chainId\":\"shortstring\",\"revision\":\"shortstring\")",
+          "Ping": "\"Ping\"(\"n\":\"u8\")"
+        },
+        "type_hash": {
+          "StarknetDomain": "0x1ff2f602e42168014d405a94f75e8a93d640751d71d16311266e140d8b0a210",
+          "Ping": "0x351274262ab1c14ee75490b3e5216a9ef59a8fec7b4cb7110e297dd4de697ac"
+        },
+        "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
+        "struct_hash": "0x558305362c387f41a3faf93b835f36a7066f6c0960fe69b1e1a8823ef19b13d",
+        "message_hash": "0x5ff8156e38eda100896a106eae827ac1a173853a86e8194827740f9523984f"
+      }
+    },
+    {
       "name": "domain-verifying-contract",
-      "description": "Optional verifyingContract in the domain.",
+      "description": "Pair with domain-without-verifying-contract: the same message with verifyingContract in the domain, as a verifying contract at 0x0777 computes it. The message hash differs from its pair.",
       "typed_data": {
         "types": {
           "StarknetDomain": [

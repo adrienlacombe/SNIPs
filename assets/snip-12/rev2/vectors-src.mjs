@@ -175,8 +175,13 @@ export const VALID = [
     ),
   },
   {
+    name: 'domain-without-verifying-contract',
+    description: 'Pair with domain-verifying-contract: the same message under the four-field domain. A contract never accepts this hash; it is for off-chain verification only.',
+    typed_data: doc({ Ping: [{ name: 'n', type: 'u8' }] }, 'Ping', { n: 1 }),
+  },
+  {
     name: 'domain-verifying-contract',
-    description: 'Optional verifyingContract in the domain.',
+    description: 'Pair with domain-without-verifying-contract: the same message with verifyingContract in the domain, as a verifying contract at 0x0777 computes it. The message hash differs from its pair.',
     typed_data: doc({ Ping: [{ name: 'n', type: 'u8' }] }, 'Ping', { n: 1 }, { ...DOMAIN, verifyingContract: '0x0777' }, [...DOMAIN_TYPE, { name: 'verifyingContract', type: 'ContractAddress' }]),
   },
 ];
