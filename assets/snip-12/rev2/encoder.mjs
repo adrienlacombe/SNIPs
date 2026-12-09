@@ -257,8 +257,8 @@ function parseInteger(value, what) {
     return BigInt(value);
   }
   if (typeof value === 'string') {
-    if (/^-?[0-9]+$/.test(value)) return BigInt(value);
-    if (/^0x[0-9a-fA-F]+$/.test(value)) return BigInt(value);
+    if (/^(0|-?[1-9][0-9]*)$/.test(value)) return BigInt(value); // no leading zeros, no '+', no '-0'
+    if (/^0x[0-9a-fA-F]+$/.test(value)) return BigInt(value); // lowercase x; leading zeros allowed
   }
   throw new Error(`${what}: expected an integer (JSON number, decimal string or 0x hex string), got ${JSON.stringify(value)}`);
 }
@@ -360,23 +360,23 @@ export function encodeEnum(types, typeName, value, what = typeName) {
   return hashArray(felts);
 }
 
-/** merkletree: leaves are Enc[leaf]; pairs hashed commutatively with hash_array; an odd node is promoted. */
+/** merkletree: leaves are Enc[leaf] in strictly ascending order; array layout of strk-merkle-tree. */
 export function merkleRoot(types, leafType, leaves, what) {
   if (!Array.isArray(leaves) || leaves.length === 0) throw new Error(`${what}: merkletree needs at least one leaf`);
-  let level = leaves.map((leaf, i) => {
+  const encoded = leaves.map((leaf, i) => {
     const enc = encodeValue(types, leafType, leaf, `${what}[${i}]`);
     if (enc.length !== 1) throw new Error(`${what}: merkletree leaves must encode to a single felt`);
     return enc[0];
   });
-  while (level.length > 1) {
-    const next = [];
-    for (let i = 0; i < level.length; i += 2) {
-      if (i + 1 === level.length) next.push(level[i]);
-      else next.push(hashPair(level[i], level[i + 1]));
-    }
-    level = next;
+  for (let i = 1; i < encoded.length; i++) {
+    if (encoded[i - 1] >= encoded[i]) throw new Error(`${what}: merkletree leaves must be in strictly ascending order of Enc`);
   }
-  return level[0];
+  // The leaves fill the end of the array in reverse order; the root is t[0].
+  const n = encoded.length;
+  const t = new Array(2 * n - 1);
+  for (let i = 0; i < n; i++) t[2 * n - 2 - i] = encoded[i];
+  for (let k = n - 2; k >= 0; k--) t[k] = hashPair(t[2 * k + 1], t[2 * k + 2]);
+  return t[0];
 }
 
 export function hashPair(a, b) {
@@ -416,12 +416,41 @@ export function describe(td, account) {
 }
 
 // ---------------------------------------------------------------------------
+// Parsing from JSON text. Duplicate keys can only be seen here: once parsed they are gone.
+// ---------------------------------------------------------------------------
+
+export function parseTypedDataText(text) {
+  const value = JSON.parse(text); // rejects malformed JSON
+  const str = /"(?:[^"\\]|\\.)*"/y;
+  const stack = [];
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      str.lastIndex = i;
+      const tok = str.exec(text)[0];
+      i += tok.length - 1;
+      const top = stack[stack.length - 1];
+      if (top && top.expectKey) {
+        const key = JSON.parse(tok);
+        if (top.keys.has(key)) throw new Error(`duplicate key ${JSON.stringify(key)} in a JSON object`);
+        top.keys.add(key);
+        top.expectKey = false;
+      }
+    } else if (c === '{') stack.push({ keys: new Set(), expectKey: true });
+    else if (c === '[') stack.push(null);
+    else if (c === '}' || c === ']') stack.pop();
+    else if (c === ',' && stack[stack.length - 1]) stack[stack.length - 1].expectKey = true;
+  }
+  return value;
+}
+
+// ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 
 const [, , cmd, ...args] = process.argv;
 if (cmd === 'hash') {
-  const td = JSON.parse(readFileSync(args[0], 'utf8'));
+  const td = parseTypedDataText(readFileSync(args[0], 'utf8'));
   console.log(JSON.stringify(describe(td, args[1] ?? '0x1234'), null, 2));
 } else if (cmd === 'verify') {
   const file = JSON.parse(readFileSync(args[0], 'utf8'));
@@ -436,6 +465,12 @@ if (cmd === 'hash') {
   for (const v of file.invalid) {
     let threw = null;
     try { messageHash(v.typed_data, file.account); } catch (e) { threw = e.message; }
+    if (!threw) { failures += 1; console.error(`ACCEPTED ${v.name} (should have been rejected: ${v.reason})`); }
+    else console.log(`rejected ${v.name}: ${threw}`);
+  }
+  for (const v of file.invalid_text ?? []) {
+    let threw = null;
+    try { messageHash(parseTypedDataText(v.text), file.account); } catch (e) { threw = e.message; }
     if (!threw) { failures += 1; console.error(`ACCEPTED ${v.name} (should have been rejected: ${v.reason})`); }
     else console.log(`rejected ${v.name}: ${threw}`);
   }

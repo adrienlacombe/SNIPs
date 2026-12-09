@@ -33,7 +33,8 @@ const merkleTypes = {
   ],
 };
 const leaf = (addr, sel) => ({ 'Contract Address': addr, Selector: sel });
-const leaves = [leaf('0x1', 'transfer'), leaf('0x2', 'approve'), leaf('0x3', 'mint'), leaf('0x4', 'burn'), leaf('0x5', 'swap')];
+// Listed in strictly ascending order of Enc[leaf], as revision 2 requires; any prefix is therefore also sorted.
+const leaves = [leaf('0x2', 'approve'), leaf('0x6', 'stake'), leaf('0x5', 'swap'), leaf('0x3', 'mint'), leaf('0x1', 'transfer'), leaf('0x7', 'claim'), leaf('0x4', 'burn')];
 
 const enumTypes = {
   Payment: [
@@ -135,20 +136,21 @@ export const VALID = [
     description: 'Variant with several parameters including an array.',
     typed_data: doc(enumTypes, 'Payment', { Payer: '0x1', Fee: { Split: [7, [1, 2, 3]] } }),
   },
-  { name: 'merkletree-1-leaf', description: 'A single leaf is the root.', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1700000000, 'Allowed Methods': leaves.slice(0, 1) }) },
-  { name: 'merkletree-2-leaves', description: 'Pair hashed commutatively with hash_array.', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1700000000, 'Allowed Methods': leaves.slice(0, 2) }) },
-  { name: 'merkletree-3-leaves', description: 'Odd node is promoted unchanged.', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1700000000, 'Allowed Methods': leaves.slice(0, 3) }) },
-  { name: 'merkletree-5-leaves', description: 'Two levels with promotion.', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1700000000, 'Allowed Methods': leaves }) },
+  { name: 'merkletree-1-leaf', description: 'A single leaf is its own root.', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1700000000, 'Allowed Methods': leaves.slice(0, 1) }) },
+  { name: 'merkletree-2-leaves', description: 'root = node(L1, L0).', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1700000000, 'Allowed Methods': leaves.slice(0, 2) }) },
+  { name: 'merkletree-3-leaves', description: 'Array layout: root = node(node(L2, L1), L0).', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1700000000, 'Allowed Methods': leaves.slice(0, 3) }) },
+  { name: 'merkletree-5-leaves', description: 'Array layout: root = node(node(node(L1, L0), L4), node(L3, L2)); differs from a level-by-level tree.', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1700000000, 'Allowed Methods': leaves.slice(0, 5) }) },
+  { name: 'merkletree-7-leaves', description: 'Array layout with 7 leaves; also differs from a level-by-level tree.', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1700000000, 'Allowed Methods': leaves.slice(0, 7) }) },
   {
     name: 'merkletree-of-enums',
-    description: 'Leaves may be enums.',
+    description: 'Leaves may be enums; they are still listed in ascending order of Enc.',
     typed_data: doc(
       {
         Policy: [{ name: 'Rules', type: 'merkletree', contains: 'Rule' }],
         Rule: [{ name: 'Allow', type: '(ContractAddress)' }, { name: 'Deny All', type: '()' }],
       },
       'Policy',
-      { Rules: [{ Allow: ['0x1'] }, { 'Deny All': [] }, { Allow: ['0x2'] }] },
+      { Rules: [{ 'Deny All': [] }, { Allow: ['0x1'] }, { Allow: ['0x2'] }] },
     ),
   },
   {
@@ -243,10 +245,27 @@ export const INVALID = [
   { name: 'verifying-contract-zero', reason: 'verifyingContract must not be 0', typed_data: doc({ Ping: [{ name: 'n', type: 'u8' }] }, 'Ping', { n: 1 }, { ...DOMAIN, verifyingContract: '0x0' }, [...DOMAIN_TYPE, { name: 'verifyingContract', type: 'ContractAddress' }]) },
   { name: 'merkletree-missing-contains', reason: 'merkletree fields must name their leaf type', typed_data: doc({ T: [{ name: 'm', type: 'merkletree' }], L: [{ name: 'x', type: 'u8' }] }, 'T', { m: [{ x: 1 }] }) },
   { name: 'merkletree-empty', reason: 'a merkletree must have at least one leaf', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1, 'Allowed Methods': [] }) },
+  { name: 'merkletree-unsorted-leaves', reason: 'leaves must be in strictly ascending order of Enc', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1700000000, 'Allowed Methods': [leaves[1], leaves[0], leaves[2]] }) },
+  { name: 'merkletree-duplicate-leaves', reason: 'a duplicate leaf breaks strictly ascending order', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1700000000, 'Allowed Methods': [leaves[0], leaves[1], leaves[1]] }) },
+  { name: 'number-decimal-leading-zero', reason: 'decimal strings must match ^(0|-?[1-9][0-9]*)$', typed_data: doc({ T: [{ name: 'n', type: 'u64' }] }, 'T', { n: '007' }) },
+  { name: 'number-decimal-plus-sign', reason: 'decimal strings must match ^(0|-?[1-9][0-9]*)$', typed_data: doc({ T: [{ name: 'n', type: 'u64' }] }, 'T', { n: '+5' }) },
+  { name: 'number-negative-zero', reason: 'decimal strings must match ^(0|-?[1-9][0-9]*)$', typed_data: doc({ T: [{ name: 'n', type: 'i8' }] }, 'T', { n: '-0' }) },
+  { name: 'number-hex-uppercase-prefix', reason: 'hex strings must match ^0x[0-9a-fA-F]+$', typed_data: doc({ T: [{ name: 'n', type: 'u64' }] }, 'T', { n: '0X1F' }) },
+  { name: 'number-exponent-string', reason: 'strings in exponent notation are not integers', typed_data: doc({ T: [{ name: 'n', type: 'u64' }] }, 'T', { n: '1e3' }) },
   { name: 'merkletree-basic-leaf', reason: 'leaves must be user-defined structs or enums', typed_data: doc({ T: [{ name: 'm', type: 'merkletree', contains: 'u8' }] }, 'T', { m: [1, 2] }) },
   { name: 'array-given-scalar', reason: 'array-typed field given a scalar', typed_data: doc({ T: [{ name: 'a', type: 'u8*' }] }, 'T', { a: 1 }) },
   { name: 'struct-given-array', reason: 'struct-typed field given an array', typed_data: doc({ T: [{ name: 'i', type: 'Item' }], Item: [{ name: 'x', type: 'u8' }] }, 'T', { i: [1] }) },
 ];
+
+// Raw JSON text: duplicate keys disappear once parsed, so these are given as strings.
+const INVALID_TEXT = () => {
+  const base = JSON.stringify(doc({ Ping: [{ name: 'n', type: 'u8' }] }, 'Ping', { n: 1 }));
+  return [
+    { name: 'duplicate-key-in-message', reason: 'an object contains the same key twice', text: base.replace('"message":{"n":1}', '"message":{"n":1,"n":2}') },
+    { name: 'duplicate-key-in-domain', reason: 'an object contains the same key twice', text: base.replace('"chainId":"SN_SEPOLIA"', '"chainId":"SN_MAIN","chainId":"SN_SEPOLIA"') },
+    { name: 'duplicate-key-escaped', reason: 'keys are compared after unescaping: "\\u006e" is "n"', text: base.replace('"message":{"n":1}', '"message":{"n":1,"\\u006e":2}') },
+  ];
+};
 
 export function buildVectors(describe, messageHash) {
   const vectors = VALID.map((v) => ({ ...v, expected: describe(v.typed_data, ACCOUNT) }));
@@ -265,8 +284,10 @@ export function buildVectors(describe, messageHash) {
       'message_hash = hash_array(["StarkNet Message", domain_hash, account, struct_hash]) with hash_array = Poseidon (poseidon_hash_span).',
       'All hex values are 0x-prefixed field elements without zero padding.',
       'Every document under "invalid" MUST be rejected by a conforming implementation; "reason" names the rule.',
+      'Entries under "invalid_text" are raw JSON text that MUST be rejected by any component that parses the document from text; they cannot be represented as parsed JSON.',
     ],
     vectors,
     invalid: INVALID,
+    invalid_text: INVALID_TEXT(),
   };
 }

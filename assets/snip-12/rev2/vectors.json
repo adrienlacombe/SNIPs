@@ -7,7 +7,8 @@
   "notes": [
     "message_hash = hash_array([\"StarkNet Message\", domain_hash, account, struct_hash]) with hash_array = Poseidon (poseidon_hash_span).",
     "All hex values are 0x-prefixed field elements without zero padding.",
-    "Every document under \"invalid\" MUST be rejected by a conforming implementation; \"reason\" names the rule."
+    "Every document under \"invalid\" MUST be rejected by a conforming implementation; \"reason\" names the rule.",
+    "Entries under \"invalid_text\" are raw JSON text that MUST be rejected by any component that parses the document from text; they cannot be represented as parsed JSON."
   ],
   "vectors": [
     {
@@ -847,7 +848,7 @@
     },
     {
       "name": "merkletree-1-leaf",
-      "description": "A single leaf is the root.",
+      "description": "A single leaf is its own root.",
       "typed_data": {
         "types": {
           "StarknetDomain": [
@@ -901,8 +902,8 @@
           "Expires At": 1700000000,
           "Allowed Methods": [
             {
-              "Contract Address": "0x1",
-              "Selector": "transfer"
+              "Contract Address": "0x2",
+              "Selector": "approve"
             }
           ]
         }
@@ -919,13 +920,13 @@
           "Allowed Method": "0x349e733d483ab6810e692f381677b7ea1e37a3d2972c55b3f91e01ea8ec4a35"
         },
         "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
-        "struct_hash": "0x779e0e516d3f18139a5ade6e336a1beafe6509100e88ee8f878c6e4a6815209",
-        "message_hash": "0x8f7b252a7a75fb8fd467869a3cb6e401c0854ff7473bbad97acbc6dadbc0a9"
+        "struct_hash": "0x5fb5933a5053e89e9d47fde491f3240df26319ca5fde9d16d0a858aa94d04fc",
+        "message_hash": "0x6192b36d54a94e4940be4e69892e5a40400ad220d5984d312e508c387336702"
       }
     },
     {
       "name": "merkletree-2-leaves",
-      "description": "Pair hashed commutatively with hash_array.",
+      "description": "root = node(L1, L0).",
       "typed_data": {
         "types": {
           "StarknetDomain": [
@@ -979,12 +980,12 @@
           "Expires At": 1700000000,
           "Allowed Methods": [
             {
-              "Contract Address": "0x1",
-              "Selector": "transfer"
-            },
-            {
               "Contract Address": "0x2",
               "Selector": "approve"
+            },
+            {
+              "Contract Address": "0x6",
+              "Selector": "stake"
             }
           ]
         }
@@ -1001,13 +1002,13 @@
           "Allowed Method": "0x349e733d483ab6810e692f381677b7ea1e37a3d2972c55b3f91e01ea8ec4a35"
         },
         "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
-        "struct_hash": "0x6c67e55e6d97dc0585399ff983f90744039fab56f82650622911411a8e73525",
-        "message_hash": "0x27658caafd1df8e706ce419e0d081ec3634f25624774d3be9b0af78266af29e"
+        "struct_hash": "0x24a26d548471eef129db63fb61f406fd0212db21e31a547477895fa683c0d3e",
+        "message_hash": "0x53d6baedab352250958d45e8d5e8a60339d35d6b18e0a7ea4115f436ef1cdb8"
       }
     },
     {
       "name": "merkletree-3-leaves",
-      "description": "Odd node is promoted unchanged.",
+      "description": "Array layout: root = node(node(L2, L1), L0).",
       "typed_data": {
         "types": {
           "StarknetDomain": [
@@ -1061,106 +1062,12 @@
           "Expires At": 1700000000,
           "Allowed Methods": [
             {
-              "Contract Address": "0x1",
-              "Selector": "transfer"
-            },
-            {
               "Contract Address": "0x2",
               "Selector": "approve"
             },
             {
-              "Contract Address": "0x3",
-              "Selector": "mint"
-            }
-          ]
-        }
-      },
-      "expected": {
-        "encode_type": {
-          "StarknetDomain": "\"StarknetDomain\"(\"name\":\"shortstring\",\"version\":\"shortstring\",\"chainId\":\"shortstring\",\"revision\":\"shortstring\")",
-          "Session": "\"Session\"(\"Expires At\":\"timestamp\",\"Allowed Methods\":\"merkletree\")\"Allowed Method\"(\"Contract Address\":\"ContractAddress\",\"Selector\":\"selector\")",
-          "Allowed Method": "\"Allowed Method\"(\"Contract Address\":\"ContractAddress\",\"Selector\":\"selector\")"
-        },
-        "type_hash": {
-          "StarknetDomain": "0x1ff2f602e42168014d405a94f75e8a93d640751d71d16311266e140d8b0a210",
-          "Session": "0x1c596d7455b21f95e0226344b87710b9583baf63b793be8cd2530d2464bbab6",
-          "Allowed Method": "0x349e733d483ab6810e692f381677b7ea1e37a3d2972c55b3f91e01ea8ec4a35"
-        },
-        "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
-        "struct_hash": "0x105c439d7743b2c79adb1b2ceba6411af5434475383073236eccbd8c76cecc5",
-        "message_hash": "0x793a5185bea41369715ff94f6070d30aa3c3583c4bb32993db7ad36da71b679"
-      }
-    },
-    {
-      "name": "merkletree-5-leaves",
-      "description": "Two levels with promotion.",
-      "typed_data": {
-        "types": {
-          "StarknetDomain": [
-            {
-              "name": "name",
-              "type": "shortstring"
-            },
-            {
-              "name": "version",
-              "type": "shortstring"
-            },
-            {
-              "name": "chainId",
-              "type": "shortstring"
-            },
-            {
-              "name": "revision",
-              "type": "shortstring"
-            }
-          ],
-          "Session": [
-            {
-              "name": "Expires At",
-              "type": "timestamp"
-            },
-            {
-              "name": "Allowed Methods",
-              "type": "merkletree",
-              "contains": "Allowed Method"
-            }
-          ],
-          "Allowed Method": [
-            {
-              "name": "Contract Address",
-              "type": "ContractAddress"
-            },
-            {
-              "name": "Selector",
-              "type": "selector"
-            }
-          ]
-        },
-        "primaryType": "Session",
-        "domain": {
-          "name": "SNIP-12 Rev 2 Vectors",
-          "version": "1",
-          "chainId": "SN_SEPOLIA",
-          "revision": "2"
-        },
-        "message": {
-          "Expires At": 1700000000,
-          "Allowed Methods": [
-            {
-              "Contract Address": "0x1",
-              "Selector": "transfer"
-            },
-            {
-              "Contract Address": "0x2",
-              "Selector": "approve"
-            },
-            {
-              "Contract Address": "0x3",
-              "Selector": "mint"
-            },
-            {
-              "Contract Address": "0x4",
-              "Selector": "burn"
+              "Contract Address": "0x6",
+              "Selector": "stake"
             },
             {
               "Contract Address": "0x5",
@@ -1181,13 +1088,209 @@
           "Allowed Method": "0x349e733d483ab6810e692f381677b7ea1e37a3d2972c55b3f91e01ea8ec4a35"
         },
         "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
-        "struct_hash": "0x6ae2dd199dea3bd482d27c53a61bc01580b44690b9722bfb60b9dc40704d9c1",
-        "message_hash": "0x5da7d0a676712a21abd789db993ac13151b1bb1728ca0259fadc4fecfe1620"
+        "struct_hash": "0x46adfdbbf66481af42da1980f458dffcf7d12c2a0a3def6aa46f7da2b8a6eb7",
+        "message_hash": "0x68d825d674fe37e6eb3bc7d579cdc91b2197087e003ca5a97bb6599be525341"
+      }
+    },
+    {
+      "name": "merkletree-5-leaves",
+      "description": "Array layout: root = node(node(node(L1, L0), L4), node(L3, L2)); differs from a level-by-level tree.",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "Session": [
+            {
+              "name": "Expires At",
+              "type": "timestamp"
+            },
+            {
+              "name": "Allowed Methods",
+              "type": "merkletree",
+              "contains": "Allowed Method"
+            }
+          ],
+          "Allowed Method": [
+            {
+              "name": "Contract Address",
+              "type": "ContractAddress"
+            },
+            {
+              "name": "Selector",
+              "type": "selector"
+            }
+          ]
+        },
+        "primaryType": "Session",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "Expires At": 1700000000,
+          "Allowed Methods": [
+            {
+              "Contract Address": "0x2",
+              "Selector": "approve"
+            },
+            {
+              "Contract Address": "0x6",
+              "Selector": "stake"
+            },
+            {
+              "Contract Address": "0x5",
+              "Selector": "swap"
+            },
+            {
+              "Contract Address": "0x3",
+              "Selector": "mint"
+            },
+            {
+              "Contract Address": "0x1",
+              "Selector": "transfer"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "encode_type": {
+          "StarknetDomain": "\"StarknetDomain\"(\"name\":\"shortstring\",\"version\":\"shortstring\",\"chainId\":\"shortstring\",\"revision\":\"shortstring\")",
+          "Session": "\"Session\"(\"Expires At\":\"timestamp\",\"Allowed Methods\":\"merkletree\")\"Allowed Method\"(\"Contract Address\":\"ContractAddress\",\"Selector\":\"selector\")",
+          "Allowed Method": "\"Allowed Method\"(\"Contract Address\":\"ContractAddress\",\"Selector\":\"selector\")"
+        },
+        "type_hash": {
+          "StarknetDomain": "0x1ff2f602e42168014d405a94f75e8a93d640751d71d16311266e140d8b0a210",
+          "Session": "0x1c596d7455b21f95e0226344b87710b9583baf63b793be8cd2530d2464bbab6",
+          "Allowed Method": "0x349e733d483ab6810e692f381677b7ea1e37a3d2972c55b3f91e01ea8ec4a35"
+        },
+        "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
+        "struct_hash": "0x4775460519a0edc7b18a496cdd45473a9e1bdbec82abbcb3b7f3848288d595e",
+        "message_hash": "0x7f03cc86e51ce6105e97c35a949131093dc86cf90323198c9aa4add2d75d75d"
+      }
+    },
+    {
+      "name": "merkletree-7-leaves",
+      "description": "Array layout with 7 leaves; also differs from a level-by-level tree.",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "Session": [
+            {
+              "name": "Expires At",
+              "type": "timestamp"
+            },
+            {
+              "name": "Allowed Methods",
+              "type": "merkletree",
+              "contains": "Allowed Method"
+            }
+          ],
+          "Allowed Method": [
+            {
+              "name": "Contract Address",
+              "type": "ContractAddress"
+            },
+            {
+              "name": "Selector",
+              "type": "selector"
+            }
+          ]
+        },
+        "primaryType": "Session",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "Expires At": 1700000000,
+          "Allowed Methods": [
+            {
+              "Contract Address": "0x2",
+              "Selector": "approve"
+            },
+            {
+              "Contract Address": "0x6",
+              "Selector": "stake"
+            },
+            {
+              "Contract Address": "0x5",
+              "Selector": "swap"
+            },
+            {
+              "Contract Address": "0x3",
+              "Selector": "mint"
+            },
+            {
+              "Contract Address": "0x1",
+              "Selector": "transfer"
+            },
+            {
+              "Contract Address": "0x7",
+              "Selector": "claim"
+            },
+            {
+              "Contract Address": "0x4",
+              "Selector": "burn"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "encode_type": {
+          "StarknetDomain": "\"StarknetDomain\"(\"name\":\"shortstring\",\"version\":\"shortstring\",\"chainId\":\"shortstring\",\"revision\":\"shortstring\")",
+          "Session": "\"Session\"(\"Expires At\":\"timestamp\",\"Allowed Methods\":\"merkletree\")\"Allowed Method\"(\"Contract Address\":\"ContractAddress\",\"Selector\":\"selector\")",
+          "Allowed Method": "\"Allowed Method\"(\"Contract Address\":\"ContractAddress\",\"Selector\":\"selector\")"
+        },
+        "type_hash": {
+          "StarknetDomain": "0x1ff2f602e42168014d405a94f75e8a93d640751d71d16311266e140d8b0a210",
+          "Session": "0x1c596d7455b21f95e0226344b87710b9583baf63b793be8cd2530d2464bbab6",
+          "Allowed Method": "0x349e733d483ab6810e692f381677b7ea1e37a3d2972c55b3f91e01ea8ec4a35"
+        },
+        "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
+        "struct_hash": "0x366075c7e516e00c2a2faeadcbd9573bfb21b8b77cf4adf5eb2503a78f134a",
+        "message_hash": "0x4faa566713fd7adca7bf883e8bd8e93a1fa7a6a0775220dafb8d1499220561a"
       }
     },
     {
       "name": "merkletree-of-enums",
-      "description": "Leaves may be enums.",
+      "description": "Leaves may be enums; they are still listed in ascending order of Enc.",
       "typed_data": {
         "types": {
           "StarknetDomain": [
@@ -1236,12 +1339,12 @@
         "message": {
           "Rules": [
             {
+              "Deny All": []
+            },
+            {
               "Allow": [
                 "0x1"
               ]
-            },
-            {
-              "Deny All": []
             },
             {
               "Allow": [
@@ -4066,6 +4169,358 @@
       }
     },
     {
+      "name": "merkletree-unsorted-leaves",
+      "reason": "leaves must be in strictly ascending order of Enc",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "Session": [
+            {
+              "name": "Expires At",
+              "type": "timestamp"
+            },
+            {
+              "name": "Allowed Methods",
+              "type": "merkletree",
+              "contains": "Allowed Method"
+            }
+          ],
+          "Allowed Method": [
+            {
+              "name": "Contract Address",
+              "type": "ContractAddress"
+            },
+            {
+              "name": "Selector",
+              "type": "selector"
+            }
+          ]
+        },
+        "primaryType": "Session",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "Expires At": 1700000000,
+          "Allowed Methods": [
+            {
+              "Contract Address": "0x6",
+              "Selector": "stake"
+            },
+            {
+              "Contract Address": "0x2",
+              "Selector": "approve"
+            },
+            {
+              "Contract Address": "0x5",
+              "Selector": "swap"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "merkletree-duplicate-leaves",
+      "reason": "a duplicate leaf breaks strictly ascending order",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "Session": [
+            {
+              "name": "Expires At",
+              "type": "timestamp"
+            },
+            {
+              "name": "Allowed Methods",
+              "type": "merkletree",
+              "contains": "Allowed Method"
+            }
+          ],
+          "Allowed Method": [
+            {
+              "name": "Contract Address",
+              "type": "ContractAddress"
+            },
+            {
+              "name": "Selector",
+              "type": "selector"
+            }
+          ]
+        },
+        "primaryType": "Session",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "Expires At": 1700000000,
+          "Allowed Methods": [
+            {
+              "Contract Address": "0x2",
+              "Selector": "approve"
+            },
+            {
+              "Contract Address": "0x6",
+              "Selector": "stake"
+            },
+            {
+              "Contract Address": "0x6",
+              "Selector": "stake"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "number-decimal-leading-zero",
+      "reason": "decimal strings must match ^(0|-?[1-9][0-9]*)$",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "n",
+              "type": "u64"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "n": "007"
+        }
+      }
+    },
+    {
+      "name": "number-decimal-plus-sign",
+      "reason": "decimal strings must match ^(0|-?[1-9][0-9]*)$",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "n",
+              "type": "u64"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "n": "+5"
+        }
+      }
+    },
+    {
+      "name": "number-negative-zero",
+      "reason": "decimal strings must match ^(0|-?[1-9][0-9]*)$",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "n",
+              "type": "i8"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "n": "-0"
+        }
+      }
+    },
+    {
+      "name": "number-hex-uppercase-prefix",
+      "reason": "hex strings must match ^0x[0-9a-fA-F]+$",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "n",
+              "type": "u64"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "n": "0X1F"
+        }
+      }
+    },
+    {
+      "name": "number-exponent-string",
+      "reason": "strings in exponent notation are not integers",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "n",
+              "type": "u64"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "n": "1e3"
+        }
+      }
+    },
+    {
       "name": "merkletree-basic-leaf",
       "reason": "leaves must be user-defined structs or enums",
       "typed_data": {
@@ -4202,6 +4657,23 @@
           ]
         }
       }
+    }
+  ],
+  "invalid_text": [
+    {
+      "name": "duplicate-key-in-message",
+      "reason": "an object contains the same key twice",
+      "text": "{\"types\":{\"StarknetDomain\":[{\"name\":\"name\",\"type\":\"shortstring\"},{\"name\":\"version\",\"type\":\"shortstring\"},{\"name\":\"chainId\",\"type\":\"shortstring\"},{\"name\":\"revision\",\"type\":\"shortstring\"}],\"Ping\":[{\"name\":\"n\",\"type\":\"u8\"}]},\"primaryType\":\"Ping\",\"domain\":{\"name\":\"SNIP-12 Rev 2 Vectors\",\"version\":\"1\",\"chainId\":\"SN_SEPOLIA\",\"revision\":\"2\"},\"message\":{\"n\":1,\"n\":2}}"
+    },
+    {
+      "name": "duplicate-key-in-domain",
+      "reason": "an object contains the same key twice",
+      "text": "{\"types\":{\"StarknetDomain\":[{\"name\":\"name\",\"type\":\"shortstring\"},{\"name\":\"version\",\"type\":\"shortstring\"},{\"name\":\"chainId\",\"type\":\"shortstring\"},{\"name\":\"revision\",\"type\":\"shortstring\"}],\"Ping\":[{\"name\":\"n\",\"type\":\"u8\"}]},\"primaryType\":\"Ping\",\"domain\":{\"name\":\"SNIP-12 Rev 2 Vectors\",\"version\":\"1\",\"chainId\":\"SN_MAIN\",\"chainId\":\"SN_SEPOLIA\",\"revision\":\"2\"},\"message\":{\"n\":1}}"
+    },
+    {
+      "name": "duplicate-key-escaped",
+      "reason": "keys are compared after unescaping: \"\\u006e\" is \"n\"",
+      "text": "{\"types\":{\"StarknetDomain\":[{\"name\":\"name\",\"type\":\"shortstring\"},{\"name\":\"version\",\"type\":\"shortstring\"},{\"name\":\"chainId\",\"type\":\"shortstring\"},{\"name\":\"revision\",\"type\":\"shortstring\"}],\"Ping\":[{\"name\":\"n\",\"type\":\"u8\"}]},\"primaryType\":\"Ping\",\"domain\":{\"name\":\"SNIP-12 Rev 2 Vectors\",\"version\":\"1\",\"chainId\":\"SN_SEPOLIA\",\"revision\":\"2\"},\"message\":{\"n\":1,\"\\u006e\":2}}"
     }
   ]
 }

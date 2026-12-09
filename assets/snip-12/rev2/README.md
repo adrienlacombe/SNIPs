@@ -1,6 +1,6 @@
 # SNIP-12 revision 2: reference encoder and test vectors (draft)
 
-- `vectors.json`: valid documents with their `encode_type` strings, type hashes, domain hash, struct hash and message hash for the account `0x1234`, plus documents that MUST be rejected and the rule each violates.
+- `vectors.json`: valid documents with their `encode_type` strings, type hashes, domain hash, struct hash and message hash for the account `0x1234`, plus documents that MUST be rejected and the rule each violates. `invalid_text` holds raw JSON text (duplicate keys) that a text parser must reject; `parseTypedDataText` in the encoder shows the check.
 - `encoder.mjs`: reference encoder implementing the Revision 2 section of `SNIPS/snip-12.md` rule by rule. It uses starknet.js only for Poseidon and `starknet_keccak`.
 - `vectors-src.mjs`: the documents from which `vectors.json` is generated.
 

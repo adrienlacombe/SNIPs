@@ -480,7 +480,7 @@ Revision `2` fixes these by specification rather than by patching libraries, bec
 | Names | JSON escaping | printable ASCII without `"` `\` `(` `)` `,` `:` `*`; escaping is quoting |
 | Tuples, `Option` | undefined | not expressible: a type whose field types are all parenthesised is an enum; model tuple-like data as structs |
 | Nested arrays | undefined | allowed (`T**`) |
-| Merkle tree | undefined | defined (sorted pairs, `hash_array`, odd node promoted) |
+| Merkle tree | undefined | defined (leaves in ascending order, sorted pairs, `hash_array`, array layout) |
 | Validation | type-name rules only | full MUST-reject list, including undeclared and missing message fields |
 | Test vectors | none | `assets/snip-12/rev2/vectors.json` |
 
@@ -593,7 +593,7 @@ There are three kinds of types: basic types, user-defined structs and user-defin
 | `selector` | JSON string | a Cairo identifier: `^[A-Za-z_][A-Za-z0-9_]*$` | `starknet_keccak(x)` |
 | `merkletree` | JSON array of leaves | see below | the merkle root |
 
-An integer given as a JSON number MUST be a whole number with magnitude at most `2^53 - 1`, the range every JSON parser preserves exactly; larger values MUST be given as decimal or `0x` strings. Integers are never parsed from a `shortstring`, and a `shortstring` is never parsed as a number. A value of the wrong JSON kind (for example `"true"` for a `bool`, or a number for a `shortstring`) MUST be rejected.
+An integer may be given in three forms. As a JSON number, the rule is on the value, not the spelling: it MUST be a whole number with magnitude at most `2^53 - 1`, the range every JSON parser preserves exactly (`1` and `1.0` are the same value once parsed). As a decimal string it MUST match `^(0|-?[1-9][0-9]*)$`: no leading zeros, no `+`, no `-0`. As a hexadecimal string it MUST match `^0x[0-9a-fA-F]+$`: lowercase `x`, leading zeros allowed, never negative. Larger values MUST be given as strings. Integers are never parsed from a `shortstring`, and a `shortstring` is never parsed as a number. A value of the wrong JSON kind (for example `"true"` for a `bool`, or a number for a `shortstring`) MUST be rejected.
 
 `P` is the STARK field prime `2^251 + 17 * 2^192 + 1`.
 
@@ -645,9 +645,27 @@ leaf_i  = Enc[x_i]
 node(a, b) = hash_array(min(a, b), max(a, b))
 ```
 
-The root is computed level by level from the leaves in the given order: adjacent nodes are combined with `node`, and when a level has an odd number of nodes the last one is carried unchanged to the next level. A single leaf is its own root. The wallet MUST receive and display all leaves and MUST recompute the root itself.
+The leaves MUST be given in strictly ascending order of `Enc`. A list of leaves therefore has exactly one valid order, and a duplicate leaf is rejected.
 
-`node` matches OpenZeppelin's `PoseidonCHasher` (`openzeppelin_merkle_tree`), so roots and proofs can be verified on-chain with that library.
+The tree is stored in an array `t` of `2n - 1` entries for `n` leaves, filled from the end:
+
+- the leaves go at the end, in reverse order: `t[2n - 2 - i] = leaf_i`;
+- every other entry is the node of its two children: `t[k] = node(t[2k + 1], t[2k + 2])`, for `k` from `n - 2` down to `0`.
+
+The root is `t[0]`. A single leaf is its own root. The wallet MUST receive and display all leaves and MUST recompute the root itself.
+
+For example, with five leaves `L0 < L1 < L2 < L3 < L4` the array has nine entries:
+
+```
+index   0     1    2    3    4    5    6    7    8
+value   root  t1   t2   t3   L4   L3   L2   L1   L0
+
+root = node(t1, t2)     t1 = node(t3, L4)     t2 = node(L3, L2)     t3 = node(L1, L0)
+```
+
+This is not the same tree as a level-by-level construction: the two agree for 1, 2, 3, 4, 6 and 8 leaves and differ for 5 and 7.
+
+`node` matches OpenZeppelin's `PoseidonCHasher` (`openzeppelin_merkle_tree`), so roots and proofs can be verified on-chain with that library. The leaf order and the array layout match [strk-merkle-tree](https://github.com/ericnordelo/strk-merkle-tree), the off-chain library that package recommends (its `SimpleMerkleTree` with the Poseidon node hash and sorted leaves), so trees and proofs built with it match the signed root.
 
 ### encode_type
 
@@ -688,7 +706,8 @@ A conforming implementation MUST reject a request, before signing or hashing, wh
 9. The `message`, or any nested struct value, has an undeclared field or lacks a declared field.
 10. A value has the wrong JSON kind, is outside its type's range, is a JSON number that is not a whole number within `+/-(2^53 - 1)`, is not a valid `selector` identifier, is a `shortstring` longer than 31 bytes or containing non-printable or non-ASCII characters, or is a `string` containing an unpaired surrogate.
 11. An enum value does not have exactly one key, names an undeclared variant, or supplies the wrong number of parameters.
-12. A `merkletree` value is empty.
+12. A `merkletree` value is empty, or its leaves are not in strictly ascending order of `Enc`.
+13. The document is parsed from JSON text and an object in it contains the same key twice (keys compared after unescaping). A component that only receives already-parsed JSON cannot check this rule; the component that parses the text MUST.
 
 Implementations MAY additionally impose limits on document size, array length and nesting depth, and MUST reject rather than truncate when a limit is exceeded.
 
@@ -721,7 +740,7 @@ Implementations MAY additionally impose limits on document size, array length an
 
 ### Relationship to revision 1 and migration
 
-- Revision `1` is unchanged and remains valid. Its hashes are hard-coded in deployed account contracts through SNIP-9 `execute_from_outside_v2`, so its rules cannot be corrected in place. Implementers should treat the revision `1` behaviour of starknet.js as the de-facto reference where the revision `1` text is ambiguous (enum colon, enum value without type hash, nested `u256`, numeric short strings, and the merkle tree algorithm, where starknet.js hashes node pairs with the two-input Poseidon and pairs an odd node with `0`), pending a separate clarification of the revision `1` text. None of these behaviours carry over: for revision `2` the reference is this text and the test vectors, not any library. The merkle case deserves care because the odd-node difference only shows with an odd number of leaves.
+- Revision `1` is unchanged and remains valid. Its hashes are hard-coded in deployed account contracts through SNIP-9 `execute_from_outside_v2`, so its rules cannot be corrected in place. Implementers should treat the revision `1` behaviour of starknet.js as the de-facto reference where the revision `1` text is ambiguous (enum colon, enum value without type hash, nested `u256`, numeric short strings, and the merkle tree algorithm, where starknet.js hashes node pairs with the two-input Poseidon, pairs an odd node with `0`, builds level by level and does not require sorted leaves), pending a separate clarification of the revision `1` text. None of these behaviours carry over: for revision `2` the reference is this text and the test vectors, not any library. The merkle case deserves care because some differences only show for particular leaf counts.
 - Dapps whose contracts verify signatures through `is_valid_signature(hash, signature)` can adopt revision `2` independently of account contract upgrades: only the dapp's hashing code and the wallet need to support it.
 - Standards that embed SNIP-12 hashing in account contracts (SNIP-9, SNIP-29) should define their next version on revision `2` rather than revision `1`, so that the enum, `u256` and tuple ambiguities are not frozen into account code a second time.
 
