@@ -541,7 +541,7 @@ signed_data = hash_array('StarkNet Message', Enc[domain], account, Enc[message])
 
 - The `domain` object MUST contain exactly the fields declared in the `StarknetDomain` type: no missing fields, no undeclared fields.
 - `chainId` is the chain identifier as a shortstring, for example `"SN_MAIN"`. A wallet MUST reject a request whose `chainId` is not the chain it is connected to.
-- `verifyingContract` names the contract that verifies the signature. It prevents two contracts that share a `name` and `version`, which are free-form and have no registry behind them, from accepting each other's signatures. A document that will be verified by a contract MUST carry it, because the contract will only accept a hash computed with it (see Contract requirements). A document that no contract verifies (sign-in, off-chain attestations) omits it; a placeholder such as `0` MUST NOT be used.
+- `verifyingContract` names the contract that verifies the signature. It prevents two contracts that share a `name` and `version`, which are free-form and have no registry behind them, from accepting each other's signatures. A document that will be verified by a contract MUST carry it, because the contract will only accept a hash computed with it (see Contract requirements). A document that no contract verifies (sign-in, off-chain attestations) omits it; when the field is present its value MUST NOT be `0`.
 
 The domain is hashed as a struct: `Enc[domain] = hash_array(type_hash(StarknetDomain), Enc[name], Enc[version], Enc[chainId], Enc[revision], ...)`.
 
@@ -564,7 +564,7 @@ Type names, field names and enum variant names:
 - MUST consist of printable ASCII characters (`0x20` to `0x7E`) only.
 - MUST NOT contain `"`, `\`, `(`, `)`, `,`, `:` or `*`.
 - MUST NOT be empty and MUST NOT start or end with a space.
-- Type names MUST NOT be a basic type name (below) and MUST NOT be `StarknetDomain` unless defining the domain.
+- Type names MUST NOT be a basic type name (below) and MUST NOT be `StarknetDomain` unless defining the domain. `StarknetDomain` MUST NOT be referenced by a field type, a variant parameter or `contains`.
 - Field names MUST be unique within a type.
 
 Because of these rules, `escape(name)` is simply `"` + `name` + `"`. There is no JSON escaping step and no non-ASCII text in type strings.
@@ -599,7 +599,7 @@ An integer given as a JSON number MUST be a whole number with magnitude at most 
 
 #### User-defined structs
 
-Declared as in revision `1`: an array of `{ "name", "type" }` fields. A field type is a basic type, a user-defined type, or either followed by one or more `*` for arrays. A `merkletree` field additionally carries `"contains"`, the name of the user-defined struct or enum used for its leaves. No other field may carry `"contains"`, and a field descriptor MUST NOT carry any key other than `name`, `type` and `contains`.
+Declared as in revision `1`: an array of `{ "name", "type" }` fields. A field type is a basic type, a user-defined type, or either followed by one or more `*` for arrays. The exception is `merkletree`, which is valid only as the type of a struct field: it cannot be followed by `*` and cannot be an enum variant parameter. A `merkletree` field additionally carries `"contains"`, the name of the user-defined struct or enum used for its leaves. No other field may carry `"contains"`, and a field descriptor MUST NOT carry any key other than `name`, `type` and `contains`.
 
 ```
 Enc[x] = hash_array(type_hash(T), Enc[field_1], ..., Enc[field_n])
@@ -609,7 +609,7 @@ where the `Enc` sequences of the fields are concatenated in declaration order (a
 
 #### User-defined enums
 
-Declared as an array of variants, each `{ "name", "type" }` where `type` is a parenthesised, comma-separated list of parameter types: `"()"`, `"(u128)"`, `"(u128,Other Struct*)"`. A type is an enum if and only if every field type is parenthesised. There is no tuple type: a type whose field types are all parenthesised is an enum with one variant per field, and a type with some parenthesised and some plain field types is malformed and MUST be rejected. Tuple-like data is modelled as a struct. Whitespace inside the parentheses is ignored.
+Declared as an array of variants, each `{ "name", "type" }` where `type` is a parenthesised, comma-separated list of parameter types: `"()"`, `"(u128)"`, `"(u128,Other Struct*)"`. A type is an enum if and only if every field type is parenthesised. There is no tuple type: a type whose field types are all parenthesised is an enum with one variant per field, and a type with some parenthesised and some plain field types is malformed and MUST be rejected. Tuple-like data is modelled as a struct. Whitespace is trimmed only around each comma-separated parameter: `"( u128 , Fee Transfer* )"` declares the same parameters as `"(u128,Fee Transfer*)"`. Whitespace inside a type name is part of the name and is never removed, so `Fee Transfer` and `FeeTransfer` are different types.
 
 An enum is referenced from a struct or from another enum by its name, exactly like a struct: `{ "name": "Fee", "type": "Fee Mode" }`. The revision `1` form `"type": "enum", "contains": ...` is not valid in revision `2`.
 
@@ -663,7 +663,7 @@ For an enum:
 "E"("variant_1"("type_a","type_b"),"variant_2"())
 ```
 
-Field and parameter types are written exactly as declared, including `*` suffixes, with no whitespace. A `merkletree` field is written as `"field":"merkletree"`.
+Field types are written exactly as declared, including `*` suffixes. Variant parameter types are written after trimming, so no whitespace appears around the commas or parentheses; spaces inside a type name are kept. A `merkletree` field is written as `"field":"merkletree"`.
 
 After the type string of `T` itself, the type strings of every user-defined type it references, directly or transitively, are appended: types referenced by fields (through any number of `*`), by enum variant parameters, and by a `merkletree` field's `contains`. Referenced types are sorted by their names in byte order and each appears once. Basic types, including `u256`, are never appended.
 
@@ -678,11 +678,11 @@ Example, using the `Payment` types from the test vectors:
 A conforming implementation MUST reject a request, before signing or hashing, when any of the following holds:
 
 1. `domain.revision` is not the JSON string `"2"`.
-2. `types.StarknetDomain` is not one of the two definitions above, or the `domain` object does not have exactly the declared fields.
+2. `types.StarknetDomain` is not one of the two definitions above, the `domain` object does not have exactly the declared fields, or `verifyingContract` is present with the value `0`.
 3. `domain.chainId` is not the chain the wallet is connected to (wallets).
 4. `primaryType` is `StarknetDomain`, is not declared in `types`, or is not a struct.
 5. A type name or field name violates the naming rules, a type name is a basic type name, a type declares two fields with the same name, or a field descriptor carries a key other than `name`, `type` and (for `merkletree` fields) `contains`.
-6. A field or variant parameter references a type that is neither basic nor declared; a `merkletree` field lacks `contains`, or its `contains` is not a user-defined struct or enum; or a field that is not a `merkletree` carries `contains`.
+6. A field or variant parameter references a type that is neither basic nor declared; a `merkletree` field lacks `contains`, or its `contains` is not a user-defined struct or enum; a field that is not a `merkletree` carries `contains`; a `merkletree` is followed by `*` or used as an enum variant parameter; or `StarknetDomain` is referenced by a field type, a variant parameter or `contains`.
 7. A type mixes struct fields and enum variants (some field types parenthesised, some not).
 8. A declared type (other than `StarknetDomain`) is not reachable from `primaryType`, or type references form a cycle.
 9. The `message`, or any nested struct value, has an undeclared field or lacks a declared field.

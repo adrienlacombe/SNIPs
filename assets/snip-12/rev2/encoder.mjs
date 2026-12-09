@@ -128,6 +128,7 @@ export function validateTypedData(td) {
   const sameDefinition = (a, b) => a.length === b.length && a.every((f, i) => f && f.name === b[i].name && f.type === b[i].type);
   if (!allowedDomainDefinitions().some((d) => sameDefinition(domDef, d))) throw new Error(`${DOMAIN_TYPE} definition is not one of the allowed shapes`);
   checkObjectKeys(domain, domDef.map((f) => f.name), 'domain');
+  if ('verifyingContract' in domain && parseInteger(domain.verifyingContract, 'domain.verifyingContract') === 0n) throw new Error('domain.verifyingContract must not be 0');
 
   if (primaryType === DOMAIN_TYPE) throw new Error('primaryType cannot be the domain');
   if (!types[primaryType]) throw new Error(`unknown primaryType ${primaryType}`);
@@ -150,12 +151,13 @@ export function validateTypedData(td) {
       if (typeof field.type !== 'string' || field.type.length === 0) throw new Error(`field ${name}.${field.name} has no type`);
       const paren = field.type.startsWith('(');
       if (isEnum !== paren) throw new Error(`type ${name} mixes struct fields and enum variants`);
-      if ('contains' in field && field.type !== 'merkletree') throw new Error(`"contains" is only allowed on merkletree fields (${name}.${field.name})`);
+      if ('contains' in field && stripArray(field.type).base !== 'merkletree') throw new Error(`"contains" is only allowed on merkletree fields (${name}.${field.name})`);
       const refs = isEnum ? variantParams(field.type) : [field.type];
       for (const ref of refs) {
         const { base } = stripArray(ref);
         if (base === 'merkletree') {
           if (isEnum) throw new Error(`merkletree cannot be an enum variant parameter (${name})`);
+          if (field.contains === DOMAIN_TYPE) throw new Error(`${DOMAIN_TYPE} cannot be referenced by "contains" (${name}.${field.name})`);
           if (!field.contains || !types[field.contains]) throw new Error(`merkletree field ${name}.${field.name} needs "contains" naming a user-defined type`);
           if (ref !== 'merkletree') throw new Error(`arrays of merkletree are not allowed (${name}.${field.name})`);
         } else if (!BASIC_TYPES.has(base) && !types[base]) {

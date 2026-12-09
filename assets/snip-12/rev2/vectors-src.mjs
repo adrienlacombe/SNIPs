@@ -175,6 +175,11 @@ export const VALID = [
     ),
   },
   {
+    name: 'enum-parameter-whitespace',
+    description: 'Whitespace around variant parameters is trimmed and spaces inside type names are kept: this hashes identically to enum-struct-variant.',
+    typed_data: doc({ ...enumTypes, 'Fee Mode': [{ name: 'No Fee', type: '( )' }, { name: 'Pay Fee', type: '( Fee Transfer )' }, { name: 'Split', type: '( u128 , u128* )' }] }, 'Payment', { Payer: '0x1', Fee: { 'Pay Fee': [{ 'Fee Amount': { token_address: '0x4', amount: '0x100000000000000000000000000000001' }, 'Fee Receiver': '0x5' }] } }),
+  },
+  {
     name: 'domain-without-verifying-contract',
     description: 'Pair with domain-verifying-contract: the same message under the four-field domain. A contract never accepts this hash; it is for off-chain verification only.',
     typed_data: doc({ Ping: [{ name: 'n', type: 'u8' }] }, 'Ping', { n: 1 }),
@@ -231,6 +236,11 @@ export const INVALID = [
   { name: 'enum-unknown-variant', reason: 'variant not declared', typed_data: doc(enumTypes, 'Payment', { Payer: '0x1', Fee: { Free: [] } }) },
   { name: 'enum-param-count', reason: 'variant parameters must match the declaration', typed_data: doc(enumTypes, 'Payment', { Payer: '0x1', Fee: { Split: [1] } }) },
   { name: 'enum-with-contains', reason: 'revision 2 references enums by name; the "enum" pseudo-type is gone', typed_data: doc({ ...enumTypes, Payment: [{ name: 'Payer', type: 'ContractAddress' }, { name: 'Fee', type: 'enum', contains: 'Fee Mode' }] }, 'Payment', { Payer: '0x1', Fee: { 'No Fee': [] } }) },
+  { name: 'merkletree-array', reason: 'merkletree cannot be followed by *', typed_data: doc({ T: [{ name: 'm', type: 'merkletree*', contains: 'L' }], L: [{ name: 'x', type: 'u8' }] }, 'T', { m: [[{ x: 1 }]] }) },
+  { name: 'merkletree-variant-parameter', reason: 'merkletree cannot be an enum variant parameter', typed_data: doc({ T: [{ name: 'e', type: 'E' }], E: [{ name: 'V', type: '(merkletree)' }], L: [{ name: 'x', type: 'u8' }] }, 'T', { e: { V: [[{ x: 1 }]] } }) },
+  { name: 'contains-starknet-domain', reason: 'StarknetDomain cannot be referenced by contains', typed_data: doc({ T: [{ name: 'm', type: 'merkletree', contains: 'StarknetDomain' }] }, 'T', { m: [DOMAIN] }) },
+  { name: 'field-of-type-starknet-domain', reason: 'StarknetDomain cannot be referenced by a field type', typed_data: doc({ T: [{ name: 'd', type: 'StarknetDomain' }] }, 'T', { d: DOMAIN }) },
+  { name: 'verifying-contract-zero', reason: 'verifyingContract must not be 0', typed_data: doc({ Ping: [{ name: 'n', type: 'u8' }] }, 'Ping', { n: 1 }, { ...DOMAIN, verifyingContract: '0x0' }, [...DOMAIN_TYPE, { name: 'verifyingContract', type: 'ContractAddress' }]) },
   { name: 'merkletree-missing-contains', reason: 'merkletree fields must name their leaf type', typed_data: doc({ T: [{ name: 'm', type: 'merkletree' }], L: [{ name: 'x', type: 'u8' }] }, 'T', { m: [{ x: 1 }] }) },
   { name: 'merkletree-empty', reason: 'a merkletree must have at least one leaf', typed_data: doc(merkleTypes, 'Session', { 'Expires At': 1, 'Allowed Methods': [] }) },
   { name: 'merkletree-basic-leaf', reason: 'leaves must be user-defined structs or enums', typed_data: doc({ T: [{ name: 'm', type: 'merkletree', contains: 'u8' }] }, 'T', { m: [1, 2] }) },

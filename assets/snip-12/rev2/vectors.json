@@ -1456,6 +1456,116 @@
       }
     },
     {
+      "name": "enum-parameter-whitespace",
+      "description": "Whitespace around variant parameters is trimmed and spaces inside type names are kept: this hashes identically to enum-struct-variant.",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "Payment": [
+            {
+              "name": "Payer",
+              "type": "ContractAddress"
+            },
+            {
+              "name": "Fee",
+              "type": "Fee Mode"
+            }
+          ],
+          "Fee Mode": [
+            {
+              "name": "No Fee",
+              "type": "( )"
+            },
+            {
+              "name": "Pay Fee",
+              "type": "( Fee Transfer )"
+            },
+            {
+              "name": "Split",
+              "type": "( u128 , u128* )"
+            }
+          ],
+          "Fee Transfer": [
+            {
+              "name": "Fee Amount",
+              "type": "TokenAmount"
+            },
+            {
+              "name": "Fee Receiver",
+              "type": "ContractAddress"
+            }
+          ],
+          "TokenAmount": [
+            {
+              "name": "token_address",
+              "type": "ContractAddress"
+            },
+            {
+              "name": "amount",
+              "type": "u256"
+            }
+          ]
+        },
+        "primaryType": "Payment",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "Payer": "0x1",
+          "Fee": {
+            "Pay Fee": [
+              {
+                "Fee Amount": {
+                  "token_address": "0x4",
+                  "amount": "0x100000000000000000000000000000001"
+                },
+                "Fee Receiver": "0x5"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "encode_type": {
+          "StarknetDomain": "\"StarknetDomain\"(\"name\":\"shortstring\",\"version\":\"shortstring\",\"chainId\":\"shortstring\",\"revision\":\"shortstring\")",
+          "Payment": "\"Payment\"(\"Payer\":\"ContractAddress\",\"Fee\":\"Fee Mode\")\"Fee Mode\"(\"No Fee\"(),\"Pay Fee\"(\"Fee Transfer\"),\"Split\"(\"u128\",\"u128*\"))\"Fee Transfer\"(\"Fee Amount\":\"TokenAmount\",\"Fee Receiver\":\"ContractAddress\")\"TokenAmount\"(\"token_address\":\"ContractAddress\",\"amount\":\"u256\")",
+          "Fee Mode": "\"Fee Mode\"(\"No Fee\"(),\"Pay Fee\"(\"Fee Transfer\"),\"Split\"(\"u128\",\"u128*\"))\"Fee Transfer\"(\"Fee Amount\":\"TokenAmount\",\"Fee Receiver\":\"ContractAddress\")\"TokenAmount\"(\"token_address\":\"ContractAddress\",\"amount\":\"u256\")",
+          "Fee Transfer": "\"Fee Transfer\"(\"Fee Amount\":\"TokenAmount\",\"Fee Receiver\":\"ContractAddress\")\"TokenAmount\"(\"token_address\":\"ContractAddress\",\"amount\":\"u256\")",
+          "TokenAmount": "\"TokenAmount\"(\"token_address\":\"ContractAddress\",\"amount\":\"u256\")"
+        },
+        "type_hash": {
+          "StarknetDomain": "0x1ff2f602e42168014d405a94f75e8a93d640751d71d16311266e140d8b0a210",
+          "Payment": "0x110e79cd0b5e735bfeb0364241391ba2ad64e67779e60d65d206377c7d4bc6",
+          "Fee Mode": "0xb9f8f1defc578db48737cf11a215b3a9695a616b194fd4ea071bb991c6ae12",
+          "Fee Transfer": "0x1ca3374ec8b70082db753b9237530358795a804e09f33e445e7d1ca2e70d24f",
+          "TokenAmount": "0x29e9297c256ee019456057f798cbc3255f49d2cc76a1cba85e43bb71165b4a2"
+        },
+        "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
+        "struct_hash": "0x3a30bcd19c4ed9123bf11a6cd07a937fd660c88f90be0fb9aafed3ab800eecd",
+        "message_hash": "0x3ff4ef990612ded4238b8d81e6dcab4f7d88611f1e91616b2cf7629d59ab3fa"
+      }
+    },
+    {
       "name": "domain-without-verifying-contract",
       "description": "Pair with domain-verifying-contract: the same message under the four-field domain. A contract never accepts this hash; it is for off-chain verification only.",
       "typed_data": {
@@ -3581,6 +3691,267 @@
           "Fee": {
             "No Fee": []
           }
+        }
+      }
+    },
+    {
+      "name": "merkletree-array",
+      "reason": "merkletree cannot be followed by *",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "m",
+              "type": "merkletree*",
+              "contains": "L"
+            }
+          ],
+          "L": [
+            {
+              "name": "x",
+              "type": "u8"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "m": [
+            [
+              {
+                "x": 1
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "merkletree-variant-parameter",
+      "reason": "merkletree cannot be an enum variant parameter",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "e",
+              "type": "E"
+            }
+          ],
+          "E": [
+            {
+              "name": "V",
+              "type": "(merkletree)"
+            }
+          ],
+          "L": [
+            {
+              "name": "x",
+              "type": "u8"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "e": {
+            "V": [
+              [
+                {
+                  "x": 1
+                }
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "contains-starknet-domain",
+      "reason": "StarknetDomain cannot be referenced by contains",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "m",
+              "type": "merkletree",
+              "contains": "StarknetDomain"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "m": [
+            {
+              "name": "SNIP-12 Rev 2 Vectors",
+              "version": "1",
+              "chainId": "SN_SEPOLIA",
+              "revision": "2"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "field-of-type-starknet-domain",
+      "reason": "StarknetDomain cannot be referenced by a field type",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "d",
+              "type": "StarknetDomain"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "d": {
+            "name": "SNIP-12 Rev 2 Vectors",
+            "version": "1",
+            "chainId": "SN_SEPOLIA",
+            "revision": "2"
+          }
+        }
+      }
+    },
+    {
+      "name": "verifying-contract-zero",
+      "reason": "verifyingContract must not be 0",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            },
+            {
+              "name": "verifyingContract",
+              "type": "ContractAddress"
+            }
+          ],
+          "Ping": [
+            {
+              "name": "n",
+              "type": "u8"
+            }
+          ]
+        },
+        "primaryType": "Ping",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2",
+          "verifyingContract": "0x0"
+        },
+        "message": {
+          "n": 1
         }
       }
     },
