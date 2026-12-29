@@ -429,15 +429,27 @@ trait ISessionSpendingPolicy<TContractState> {
 - `transfer`: direct token transfer
 - `approve`: token approval
 - `increase_allowance` / `increaseAllowance`: allowance increase (snake_case and camelCase)
+- `transfer_from` / `transferFrom`, only when the sender (calldata position `[0]`) is the account itself: some tokens let an account move its own balance this way without an allowance
 
 **Enforcement**: Spending checks MUST occur in `__execute__` (not `__validate__`), because spending state mutations in `__validate__` would be reverted on execution failure. For each call with a tracked selector:
-1. Extract `u256` amount from calldata positions `[1]` (low) and `[2]` (high)
+1. Extract `u256` amount from calldata positions `[1]` (low) and `[2]` (high). For `transfer_from` / `transferFrom`, the amount follows the sender and the recipient, at positions `[2]` (low) and `[3]` (high)
 2. Check `amount <= policy.max_per_call`
 3. Auto-reset window if `now >= window_start + window_seconds`
 4. Check `spent_in_window + amount <= policy.max_per_window`
 5. Update `spent_in_window`
 
-If no policy is set for a (session_key, token) pair (i.e., `max_per_window == 0`), the call is unrestricted.
+If no policy is set for a (session_key, token) pair (i.e., `max_per_window == 0`), the call's amount is unrestricted.
+
+**Allowances**: An allowance granted by a session-signed call to `approve`, `increase_allowance` or `increaseAllowance` MUST NOT outlive the transaction that grants it. This applies on both execution paths (`__execute__` and `execute_from_outside_v2`), whether or not a policy is set for the token. After the session's calls have run, for each token and spender they granted an allowance to, the account MUST:
+1. Read the remaining allowance with `allowance(account, spender)`
+2. If it is not `0`, set it to `0` with `approve(spender, 0)`
+3. Read it again and check that it is `0`, because some tokens return `false` instead of failing
+
+If any of these steps fails, the whole transaction MUST revert, even if the implementation otherwise executes calls non-atomically. Implementations MAY instead refuse session-signed calls to these three selectors.
+
+This is a MUST because the window limit counts an allowance only when it is granted. If unused allowances stayed open, the limit would not bound what spenders can take (see Security Considerations).
+
+Applications using a session therefore need to approve and use an allowance in the same transaction. An allowance that has to stay open, for example for an order that is filled later, needs an owner signature. Tokens keep one allowance per spender, so an allowance the owner had already given that spender is also set to `0`.
 
 **Fees are not covered**: This extension does not bound transaction fees. Fees are not paid through tracked selectors and are charged even when execution reverts, so they cannot be checked in `__execute__`. Fees on the self-paid path are bounded by `max_fee_per_tx` (Part C). For fees charged in tokens on the sponsored path, see Part F.6.
 
@@ -574,6 +586,12 @@ This SNIP restricts which selectors a session key can call, but does NOT restric
 - **Practical mitigation**: Applications that need calldata-level control can use dedicated wrapper contracts that enforce amount limits or recipient whitelists, then whitelist only those wrapper contracts in the session.
 
 The `ISessionSpendingPolicy` extension (Part H) provides optional per-token spending limits as a separate module, addressing the most common calldata restriction need (ERC-20 amount caps) without requiring a generic calldata parsing mechanism.
+
+### Allowances Can Outlive a Session
+
+An allowance is stored in the token contract, not in the account. Resetting a spending window, letting a session expire or calling `revoke_session_key` does not close it. If a session can leave allowances open, the unused amounts add up across windows beyond `max_per_window`, and spenders can still take them after the session has ended, including from funds the account receives later. Part H therefore requires allowances granted by a session to be closed in the same transaction. Accounts that do not implement Part H but let sessions call these selectors carry the same risk.
+
+Upgrading an account to an implementation that follows this rule does not close allowances granted earlier. Owners of existing accounts whose sessions could grant allowances SHOULD check which ones are still open and set those they do not need to `0`, by calling `approve(spender, 0)` on the token with an owner signature.
 
 ### Replay Protection
 
