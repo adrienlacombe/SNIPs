@@ -379,8 +379,14 @@ export function merkleRoot(types, leafType, leaves, what) {
   return t[0];
 }
 
+/** hash_pair: two-input Poseidon, the first output of hades_permutation(a, b, 2). One permutation. */
+export function poseidonPair(a, b) {
+  return BigInt(snHash.computePoseidonHash(BigInt(a), BigInt(b)));
+}
+
+/** Merkle node: hash_pair of the sorted pair. */
 export function hashPair(a, b) {
-  return a <= b ? hashArray([a, b]) : hashArray([b, a]);
+  return a <= b ? poseidonPair(a, b) : poseidonPair(b, a);
 }
 
 // ---------------------------------------------------------------------------

@@ -480,7 +480,7 @@ Revision `2` fixes these by specification rather than by patching libraries, bec
 | Names | JSON escaping | printable ASCII without `"` `\` `(` `)` `,` `:` `*`; escaping is quoting |
 | Tuples, `Option` | undefined | not expressible: a type whose field types are all parenthesised is an enum; model tuple-like data as structs |
 | Nested arrays | undefined | allowed (`T**`) |
-| Merkle tree | undefined | defined (leaves in ascending order, sorted pairs, `hash_array`, array layout) |
+| Merkle tree | undefined | defined (leaves in ascending order, sorted pairs, one-permutation Poseidon pair hash, array layout) |
 | Validation | type-name rules only | full MUST-reject list, including undeclared and missing message fields |
 | Test vectors | none | `assets/snip-12/rev2/vectors.json` |
 
@@ -498,6 +498,7 @@ The rest of this section uses the following terms and nothing else for them.
 
 - `P`: the STARK field prime `2^251 + 17 * 2^192 + 1`. All felts are integers in `[0, P)`.
 - `hash_array(x_0, ..., x_n)`: the array hash defined under Hash functions. It maps a sequence of felts to one felt.
+- `hash_pair(a, b)`: the two-input hash defined under Hash functions, used only for merkle tree nodes.
 - `encode_type(T)`: the *type string* of a struct or enum `T`, defined under encode_type. It is the only place where "encode" refers to a type.
 - `type_hash(T)`: `starknet_keccak(encode_type(T))`, a felt.
 - `Enc[x]`: the *encoding* of a value `x`, a sequence of felts. It is one felt for every value except a `u256`, which is two felts. Structs, enums, arrays and merkle trees always encode to exactly one felt. Whenever this section says the encoding of a value, it means `Enc[x]`.
@@ -509,7 +510,7 @@ The rest of this section uses the following terms and nothing else for them.
 
 - `hash_array(x_0, ..., x_n)`: Poseidon over the sequence, as computed by Cairo's `core::poseidon::poseidon_hash_span` and cairo-lang's `poseidon_hash_many`. This is the only array hash used in revision `2`.
 - `type_hash(T) = starknet_keccak(encode_type(T))`, unchanged.
-- Merkle tree nodes use `hash_array` over the sorted pair (see below). The two-input `poseidon_hash(a, b)` variant is not used.
+- `hash_pair(a, b)`: the two-input Poseidon hash, i.e. the first output of `hades_permutation(a, b, 2)`, as computed by cairo-lang's `poseidon_hash(a, b)`. It is used only for merkle tree nodes, on the sorted pair (see below). It costs one permutation where `hash_array(a, b)` costs two, and it is not the same value.
 
 ### Message hash
 
@@ -642,7 +643,7 @@ A `merkletree` field lets a user sign a large list while the contract verifies o
 
 ```
 leaf_i  = Enc[x_i]
-node(a, b) = hash_array(min(a, b), max(a, b))
+node(a, b) = hash_pair(min(a, b), max(a, b))
 ```
 
 The leaves MUST be given in strictly ascending order of `Enc`. A list of leaves therefore has exactly one valid order, and a duplicate leaf is rejected.
@@ -665,7 +666,9 @@ root = node(t1, t2)     t1 = node(t3, L4)     t2 = node(L3, L2)     t3 = node(L1
 
 This is not the same tree as a level-by-level construction: the two agree for 1, 2, 3, 4, 6 and 8 leaves and differ for 5 and 7.
 
-`node` matches OpenZeppelin's `PoseidonCHasher` (`openzeppelin_merkle_tree`), so roots and proofs can be verified on-chain with that library. The leaf order and the array layout match [strk-merkle-tree](https://github.com/ericnordelo/strk-merkle-tree), the off-chain library that package recommends (its `SimpleMerkleTree` with the Poseidon node hash and sorted leaves), so trees and proofs built with it match the signed root.
+`node` is the one-permutation pair hash that OpenZeppelin is adding to `openzeppelin_merkle_tree` as `PoseidonHash2CHasher`; it is also the pair function starknet.js already uses for merkle trees. It is not the existing `PoseidonCHasher`, which hashes the sorted pair with `hash_array` and costs two permutations. The leaf order and the array layout match [strk-merkle-tree](https://github.com/ericnordelo/strk-merkle-tree), the off-chain library that package recommends (its `SimpleMerkleTree` with sorted leaves).
+
+> **Pending before this revision is final.** `PoseidonHash2CHasher` is not yet released, and strk-merkle-tree still uses the two-permutation node. Until both are available, proofs built with strk-merkle-tree do not match roots computed under this section. This note will be replaced by the versions that implement it.
 
 ### encode_type
 
@@ -740,7 +743,7 @@ Implementations MAY additionally impose limits on document size, array length an
 
 ### Relationship to revision 1 and migration
 
-- Revision `1` is unchanged and remains valid. Its hashes are hard-coded in deployed account contracts through SNIP-9 `execute_from_outside_v2`, so its rules cannot be corrected in place. Implementers should treat the revision `1` behaviour of starknet.js as the de-facto reference where the revision `1` text is ambiguous (enum colon, enum value without type hash, nested `u256`, numeric short strings, and the merkle tree algorithm, where starknet.js hashes node pairs with the two-input Poseidon, pairs an odd node with `0`, builds level by level and does not require sorted leaves), pending a separate clarification of the revision `1` text. None of these behaviours carry over: for revision `2` the reference is this text and the test vectors, not any library. The merkle case deserves care because some differences only show for particular leaf counts.
+- Revision `1` is unchanged and remains valid. Its hashes are hard-coded in deployed account contracts through SNIP-9 `execute_from_outside_v2`, so its rules cannot be corrected in place. Implementers should treat the revision `1` behaviour of starknet.js as the de-facto reference where the revision `1` text is ambiguous (enum colon, enum value without type hash, nested `u256`, numeric short strings, and the merkle tree algorithm, where starknet.js pairs an odd node with `0`, builds level by level and does not require sorted leaves), pending a separate clarification of the revision `1` text. None of these behaviours carry over: for revision `2` the reference is this text and the test vectors, not any library. The merkle case deserves care because some differences only show for particular leaf counts.
 - Dapps whose contracts verify signatures through `is_valid_signature(hash, signature)` can adopt revision `2` independently of account contract upgrades: only the dapp's hashing code and the wallet need to support it.
 - Standards that embed SNIP-12 hashing in account contracts (SNIP-9, SNIP-29) should define their next version on revision `2` rather than revision `1`, so that the enum, `u256` and tuple ambiguities are not frozen into account code a second time.
 

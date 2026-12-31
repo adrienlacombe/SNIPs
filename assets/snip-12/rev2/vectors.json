@@ -926,7 +926,7 @@
     },
     {
       "name": "merkletree-2-leaves",
-      "description": "root = node(L1, L0).",
+      "description": "root = node(L1, L0), with node the one-permutation pair hash on the sorted pair.",
       "typed_data": {
         "types": {
           "StarknetDomain": [
@@ -1002,8 +1002,8 @@
           "Allowed Method": "0x349e733d483ab6810e692f381677b7ea1e37a3d2972c55b3f91e01ea8ec4a35"
         },
         "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
-        "struct_hash": "0x24a26d548471eef129db63fb61f406fd0212db21e31a547477895fa683c0d3e",
-        "message_hash": "0x53d6baedab352250958d45e8d5e8a60339d35d6b18e0a7ea4115f436ef1cdb8"
+        "struct_hash": "0x3ef1935c9639c2a680851a5012bcd1bd9e39b71aecb315548bfc45eefac276e",
+        "message_hash": "0x404627020a31c7ce1e4bf775a617b80b186c3c9ebe97f3b979da821071471f7"
       }
     },
     {
@@ -1088,8 +1088,8 @@
           "Allowed Method": "0x349e733d483ab6810e692f381677b7ea1e37a3d2972c55b3f91e01ea8ec4a35"
         },
         "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
-        "struct_hash": "0x46adfdbbf66481af42da1980f458dffcf7d12c2a0a3def6aa46f7da2b8a6eb7",
-        "message_hash": "0x68d825d674fe37e6eb3bc7d579cdc91b2197087e003ca5a97bb6599be525341"
+        "struct_hash": "0x29bee4f050e64e45a007bfa424cf30a3612ad2e6a26b3b6cd403b6558ff6b25",
+        "message_hash": "0x5ee541e5d45e0329ecd0815ca8ac59f876f04317852b11b228a7c2b48aedbd"
       }
     },
     {
@@ -1182,8 +1182,8 @@
           "Allowed Method": "0x349e733d483ab6810e692f381677b7ea1e37a3d2972c55b3f91e01ea8ec4a35"
         },
         "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
-        "struct_hash": "0x4775460519a0edc7b18a496cdd45473a9e1bdbec82abbcb3b7f3848288d595e",
-        "message_hash": "0x7f03cc86e51ce6105e97c35a949131093dc86cf90323198c9aa4add2d75d75d"
+        "struct_hash": "0x1dfac227bc6f4290014a928ceaa780fc46ae5b3dddd124fa1d3979a9c2ed39b",
+        "message_hash": "0xafe03ed2a3930afe333d246a143d59211632bcf3f3069ee83fedb374d633eb"
       }
     },
     {
@@ -1284,8 +1284,8 @@
           "Allowed Method": "0x349e733d483ab6810e692f381677b7ea1e37a3d2972c55b3f91e01ea8ec4a35"
         },
         "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
-        "struct_hash": "0x366075c7e516e00c2a2faeadcbd9573bfb21b8b77cf4adf5eb2503a78f134a",
-        "message_hash": "0x4faa566713fd7adca7bf883e8bd8e93a1fa7a6a0775220dafb8d1499220561a"
+        "struct_hash": "0x3164fdfba2c8acfeedd3ed01bc97ec9f5bb84482d63be1504d6806f9a66dff8",
+        "message_hash": "0x3d459fe59b001612b867ed747ce3e7284c410566f8aa6d3ba746dbab887be1a"
       }
     },
     {
@@ -1366,8 +1366,8 @@
           "Rule": "0x213672d2bc88e5b4eb8f9caa8e0d3418ad8a98b3533342a94887735de176c32"
         },
         "domain_hash": "0x48e63e9c7cb93bcb202e9134b55cc3d17890eebf376dd23ef411e669f0dd608",
-        "struct_hash": "0x38716e05c582b0d0ceb79d65288dc90c09bf3c3d2712ef9db6f3274a836b867",
-        "message_hash": "0x4c7dcc146808a04429dbd3697feacce4464abc31a9bb849fdb2bc280d907182"
+        "struct_hash": "0xe13e4a60354a4ade19bc5256ee22c8ef6111577752146eb4c484440b250974",
+        "message_hash": "0x9fe942fb815099162865e92445ddcfeb1ca726094d19f8dfcf92671b9302e5"
       }
     },
     {
@@ -2805,6 +2805,220 @@
         },
         "message": {
           "n": 1
+        }
+      }
+    },
+    {
+      "name": "string-as-number",
+      "reason": "string values must be JSON strings",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "s",
+              "type": "string"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "s": 5
+        }
+      }
+    },
+    {
+      "name": "selector-as-array",
+      "reason": "selector values must be JSON strings",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "s",
+              "type": "selector"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "s": [
+            "transfer"
+          ]
+        }
+      }
+    },
+    {
+      "name": "integer-as-array",
+      "reason": "an integer must be a JSON number or a string",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "n",
+              "type": "u64"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "n": [
+            "5"
+          ]
+        }
+      }
+    },
+    {
+      "name": "integer-as-boolean",
+      "reason": "an integer must be a JSON number or a string",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "n",
+              "type": "u64"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "n": true
+        }
+      }
+    },
+    {
+      "name": "number-empty-string",
+      "reason": "an empty string is not an integer",
+      "typed_data": {
+        "types": {
+          "StarknetDomain": [
+            {
+              "name": "name",
+              "type": "shortstring"
+            },
+            {
+              "name": "version",
+              "type": "shortstring"
+            },
+            {
+              "name": "chainId",
+              "type": "shortstring"
+            },
+            {
+              "name": "revision",
+              "type": "shortstring"
+            }
+          ],
+          "T": [
+            {
+              "name": "a",
+              "type": "ContractAddress"
+            }
+          ]
+        },
+        "primaryType": "T",
+        "domain": {
+          "name": "SNIP-12 Rev 2 Vectors",
+          "version": "1",
+          "chainId": "SN_SEPOLIA",
+          "revision": "2"
+        },
+        "message": {
+          "a": ""
         }
       }
     },
