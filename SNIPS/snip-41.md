@@ -131,7 +131,7 @@ The `allowed_entrypoints_len` field in `SessionData` indicates how many selector
 
 ### Part B: Session Signature Format
 
-Compliant accounts MUST support two signature formats in `__validate__` and `is_valid_signature`:
+Compliant accounts MUST support two signature formats in `__validate__` and `execute_from_outside_v2`:
 
 **Owner signature** (2 elements):
 ```
@@ -161,6 +161,8 @@ let valid_until: u64 = match (*signature.at(3)).try_into() {
 ```
 
 Signature lengths other than 2 or 4 MUST be rejected by returning `0`.
+
+`is_valid_signature` MUST accept owner signatures only. It MUST NOT return `VALIDATED` for a session signature, because it cannot see what the signed hash authorizes (see Security Considerations). `execute_from_outside_v2` therefore has to verify session signatures itself, where the calls are available, and not through `is_valid_signature`.
 
 ### Part C: Validation Algorithm
 
@@ -575,9 +577,13 @@ Using `try_into().unwrap()` for the `felt252` → `u64` conversion of `valid_unt
 
 ### `is_valid_signature` and Call Context
 
-`is_valid_signature(hash, signature)` receives no call context. It cannot enforce selector whitelists. This is an inherent limitation of the ERC-1271 interface. Compliant accounts MUST enforce whitelists in `__validate__` and `execute_from_outside_v2` where calls are available. The `is_valid_signature` function SHOULD still validate session existence and expiration, and the transaction limit where the implementation's mechanism allows it to be checked without transaction context.
+`is_valid_signature(hash, signature)` receives no call context, so it cannot enforce a session's allowed entrypoints or spending policy. This is an inherent limitation of the SNIP-6 interface. Other contracts treat its answer as the account's consent. If it accepted session signatures, a session key could sign a message such as a token `permit`, anyone could submit it, and the allowance would be granted outside every check in this SNIP and could outlive the session.
 
-`is_valid_signature` MUST be read-only (`@ContractState`) and MUST NOT record transactions against the session's limit.
+Earlier drafts of this SNIP accepted session signatures here. This revision does not (Part B). Compliant accounts MUST enforce whitelists in `__validate__` and `execute_from_outside_v2`, where calls are available.
+
+`is_valid_signature` MUST be read-only (`@ContractState`).
+
+Accounts that accept session signatures in `is_valid_signature` stay exposed while a session is open, whatever its allowed entrypoints are. Until such an account is upgraded, its owner SHOULD revoke sessions that are no longer needed. Revoking a session does not close allowances already granted through `permit`.
 
 ### No Calldata Restriction
 
@@ -596,7 +602,7 @@ An allowance is stored in the token contract, not in the account. Resetting a sp
 Upgrading an account to an implementation that follows this rule does not close allowances granted earlier. Owners of existing accounts whose sessions could grant allowances SHOULD check which ones are still open and set those they do not need to `0`, by calling `approve(spender, 0)` on the token with an owner signature.
 
 The rule in Part H does not close every approval. These can still outlive a session:
-- `permit`, which grants an allowance through a signed message
+- `permit`, which grants an allowance through a signed message, when a session calls it with an owner's signature
 - `set_approval_for_all` / `setApprovalForAll`, which approve an operator for a whole collection
 - `approve` for one NFT on a contract that is both an ERC-20 and an ERC-721, where `allowance` can answer `0` while the NFT approval stays open
 
