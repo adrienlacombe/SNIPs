@@ -447,6 +447,8 @@ If no policy is set for a (session_key, token) pair (i.e., `max_per_window == 0`
 
 If any of these steps fails, the whole transaction MUST revert, even if the implementation otherwise executes calls non-atomically. Implementations MAY instead refuse session-signed calls to these three selectors.
 
+A contract that cannot answer `allowance` fails step 1, so the transaction MUST revert. Implementations MUST NOT read this as "no allowance was granted". An ERC-721 is an example: its `approve` has the same selector but approves one token, and that approval would otherwise stay open after the session.
+
 This is a MUST because the window limit counts an allowance only when it is granted. If unused allowances stayed open, the limit would not bound what spenders can take (see Security Considerations).
 
 Applications using a session therefore need to approve and use an allowance in the same transaction. An allowance that has to stay open, for example for an order that is filled later, needs an owner signature. Tokens keep one allowance per spender, so an allowance the owner had already given that spender is also set to `0`.
@@ -592,6 +594,13 @@ The `ISessionSpendingPolicy` extension (Part H) provides optional per-token spen
 An allowance is stored in the token contract, not in the account. Resetting a spending window, letting a session expire or calling `revoke_session_key` does not close it. If a session can leave allowances open, the unused amounts add up across windows beyond `max_per_window`, and spenders can still take them after the session has ended, including from funds the account receives later. Part H therefore requires allowances granted by a session to be closed in the same transaction. Accounts that do not implement Part H but let sessions call these selectors carry the same risk.
 
 Upgrading an account to an implementation that follows this rule does not close allowances granted earlier. Owners of existing accounts whose sessions could grant allowances SHOULD check which ones are still open and set those they do not need to `0`, by calling `approve(spender, 0)` on the token with an owner signature.
+
+The rule in Part H does not close every approval. These can still outlive a session:
+- `permit`, which grants an allowance through a signed message
+- `set_approval_for_all` / `setApprovalForAll`, which approve an operator for a whole collection
+- `approve` for one NFT on a contract that is both an ERC-20 and an ERC-721, where `allowance` can answer `0` while the NFT approval stays open
+
+Wallets SHOULD keep `permit`, `set_approval_for_all` and `setApprovalForAll` out of a session's allowed entrypoints. An empty whitelist allows all of them. The whitelist names selectors and not contracts, so the last case can only be excluded there by leaving out `approve` as well.
 
 ### Replay Protection
 
